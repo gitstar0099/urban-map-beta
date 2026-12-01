@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <meta name="referrer" content="strict-origin-when-cross-origin"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https://api.vworld.kr blob: data:; connect-src 'self' https://api.vworld.kr https://*.workers.dev http://127.0.0.1:8787; frame-src 'self' https://*.workers.dev http://127.0.0.1:8787; base-uri 'none'; form-action 'none'">
+  <title>도시분석 AI 지도 Beta</title>
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="map.css">
+  <script defer src="vendor/leaflet/leaflet.js"></script>
+  <script defer src="map-geometry.js"></script>
+  <script defer src="web-config.js"></script>
+  <script defer src="web-api.js"></script>
+  <script defer src="map-symbols.js"></script>
+  <script defer src="map-styles.js"></script>
+  <script defer src="map-tools.js"></script>
+  <script defer src="map-scene.js"></script>
+  <script defer src="map.js"></script>
+</head>
+<body>
+  <main>
+    <div id="map" aria-label="대상지 지도"></div>
+    <iframe id="map-3d" title="브이월드 3D 지도" tabindex="0" sandbox="allow-scripts allow-same-origin" hidden></iframe>
+    <div class="map-tools" role="group" aria-label="지도 도구">
+      <button type="button" data-zoom="1" aria-label="확대">+</button>
+      <button type="button" data-zoom="-1" aria-label="축소">−</button>
+      <button type="button" data-tool="distance" aria-pressed="false">거리</button>
+      <button type="button" data-tool="area" aria-pressed="false">면적</button>
+      <button type="button" data-tool="radius" aria-pressed="false">반경</button>
+      <button type="button" id="share-map">링크</button>
+      <button type="button" id="building-mode" aria-label="상세 건물" aria-pressed="true" title="누르면 기본 건물로 전환" hidden disabled><span>건물</span><strong id="building-mode-label">상세</strong></button>
+    </div>
+    <section class="tool-status" id="tool-status" aria-label="지도 도구 결과" hidden>
+      <p id="measure-value" role="status"></p>
+      <div>
+        <button type="button" id="measure-undo">이전 점</button>
+        <button type="button" class="primary" id="measure-done">완료</button>
+        <button type="button" class="quiet" id="measure-close">닫기</button>
+      </div>
+    </section>
+    <header class="toolbar">
+      <div class="top-line">
+        <h1>도시분석 AI 지도 Beta</h1>
+        <button type="button" class="quiet" id="settings-button" aria-haspopup="dialog">API 설정</button>
+      </div>
+      <form id="search-form" role="search">
+        <select id="search-mode" aria-label="검색 유형">
+          <option value="parcel">지번</option>
+          <option value="road">도로명</option>
+          <option value="place">지명·장소</option>
+          <option value="boundary">구역계</option>
+        </select>
+        <input id="query" type="search" aria-label="검색어" placeholder="예: 과천시 중앙동 61" maxlength="100" autocomplete="off" enterkeyhint="search" required>
+        <button type="submit" class="primary" id="search-submit">검색</button>
+      </form>
+      <div class="range-controls" role="group" aria-label="지도 표시 반경">
+        <span>반경</span>
+        <button type="button" data-range="500" aria-pressed="false">500m</button>
+        <button type="button" data-range="1000" aria-pressed="true">1,000m</button>
+        <button type="button" data-range="2000" aria-pressed="false">2,000m</button>
+        <button type="button" data-range="3000" aria-pressed="false">3,000m</button>
+        <button type="button" data-range="5000" aria-pressed="false">5,000m</button>
+      </div>
+    </header>
+
+    <section id="search-results" class="results" aria-labelledby="results-title" hidden>
+      <div class="panel-heading">
+        <h2 id="results-title">검색 결과</h2>
+        <button type="button" class="quiet" id="close-results">닫기</button>
+      </div>
+      <p id="search-status" role="status"></p>
+      <ul id="result-list"></ul>
+    </section>
+
+    <section class="message" id="connect-message" aria-label="브이월드 연결">
+      <p id="connect-text">브이월드 API 키를 연결해 지도를 불러오세요.</p>
+      <button type="button" class="primary" id="connect-button" aria-haspopup="dialog">API 키 입력</button>
+    </section>
+
+    <div class="map-actions">
+      <button type="button" id="go-target" hidden>대상지로</button>
+      <button type="button" class="layers-button" id="layers-button" aria-haspopup="dialog">지도·레이어<span id="layer-count" hidden></span></button>
+    </div>
+
+    <div class="map-status" id="map-status" role="status" hidden>
+      <span id="map-status-text"></span>
+      <button type="button" id="retry-map" class="quiet" hidden>다시 시도</button>
+    </div>
+  </main>
+
+  <dialog id="layer-panel" aria-labelledby="layers-title">
+    <div class="panel-heading"><h2 id="layers-title">지도·레이어</h2></div>
+    <fieldset>
+      <legend>배경지도</legend>
+      <div id="basemaps" class="segments">
+        <label><input type="radio" name="base" value="Base" checked><span>일반</span></label>
+        <label><input type="radio" name="base" value="Satellite"><span>위성</span></label>
+        <label><input type="radio" name="base" value="3d"><span>3D</span></label>
+      </div>
+    </fieldset>
+    <fieldset class="overlay-list">
+      <legend>주제도</legend>
+      <div id="overlays"></div>
+    </fieldset>
+    <div class="dialog-actions">
+      <button type="button" class="quiet secondary" id="layer-more">더 보기</button>
+      <button type="button" class="primary" data-close="layer-panel">닫기</button>
+    </div>
+  </dialog>
+  <dialog id="layer-style" aria-labelledby="style-title">
+    <form id="style-form">
+      <div class="panel-heading"><h2 id="style-title">레이어 설정</h2></div>
+      <fieldset class="segments style-mode">
+        <label><input type="radio" name="display" value="original" checked><span>원본 지도</span></label>
+        <label><input type="radio" name="display" value="custom"><span>내 설정</span></label>
+      </fieldset>
+      <p id="style-unavailable" hidden>이 레이어는 원본 지도를 제공합니다.</p>
+      <div id="style-fields" hidden>
+        <div class="style-classes">
+          <label for="style-class">세부 분류</label>
+          <select id="style-class"><option value="">레이어 기본</option></select>
+          <p id="style-empty">이 범위에서 확인된 분류가 여기에 표시됩니다.</p>
+          <div id="class-details" hidden>
+            <label><input type="checkbox" name="class-visible" checked> 표시</label>
+            <input type="text" name="class-name" maxlength="50" aria-label="지도 표시 이름">
+          </div>
+        </div>
+        <p id="official-style-note" role="status"></p>
+        <div class="style-grid">
+          <label>선 색 <input type="color" name="stroke"></label>
+          <label>선 굵기 <input type="number" name="weight" min="0" max="32" step="any"></label>
+          <label>선 종류 <select name="dash"><option value="official">기본</option><option value="solid">실선</option><option value="dot">점선</option></select></label>
+          <label>사선 <select name="hatchMode"><option value="official">기본</option><option value="none">없음</option></select></label>
+          <label>채움 색 <input type="color" name="fill"></label>
+          <label>채움 투명도(%) <input type="number" name="opacity" min="0" max="100" step="any" aria-label="채움 투명도 퍼센트"></label>
+          <label>글자 색 <input type="color" name="text"></label>
+          <label>글자 크기 <input type="number" name="size" min="6" max="48" step="any"></label>
+        </div>
+      </div>
+      <p id="style-message" role="status" hidden>이 기기에 설정을 저장하지 못했습니다.</p>
+      <div class="dialog-actions">
+        <button type="submit" class="primary">저장</button>
+        <button type="button" id="style-default">기본값</button>
+        <button type="button" class="quiet" data-close="layer-style">닫기</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="layer-catalog" aria-labelledby="catalog-title">
+    <div class="panel-heading"><h2 id="catalog-title">브이월드 레이어</h2></div>
+    <input id="catalog-query" type="search" aria-label="레이어 검색" placeholder="이름이나 레이어 코드 검색">
+    <p id="catalog-message" role="status"></p>
+    <ul id="catalog-list"></ul>
+    <div class="dialog-actions">
+      <button type="button" id="catalog-retry" class="quiet" hidden>다시 시도</button>
+      <button type="button" class="primary" data-close="layer-catalog">닫기</button>
+    </div>
+  </dialog>
+
+  <dialog id="boundary-options" aria-labelledby="boundary-title">
+    <div class="panel-heading"><h2 id="boundary-title">구역계</h2></div>
+    <p>WGS84 GeoJSON 면 구역계를 열 수 있습니다.</p>
+    <p id="boundary-info" role="status" hidden></p>
+    <div class="dialog-actions">
+            <button type="button" class="primary" id="boundary-file">파일 열기</button>
+      <input type="file" id="boundary-upload" accept=".json,.geojson" hidden>
+      <button type="button" id="boundary-draw">직접 그리기</button>
+      <button type="button" id="boundary-clear" hidden>지우기</button>
+      <button type="button" class="quiet" data-close="boundary-options">닫기</button>
+    </div>
+  </dialog>
+  <dialog id="web-settings" aria-labelledby="web-settings-title">
+    <form id="web-key-form">
+      <div class="panel-heading"><h2 id="web-settings-title">브이월드 API 설정</h2></div>
+      <label for="web-key">웹용 인증키</label>
+      <input id="web-key" type="password" name="key" maxlength="100" spellcheck="false" autocapitalize="off" autocomplete="off" required>
+      <p>브이월드에 이 사이트 주소를 등록한 키를 입력하세요. 키는 이 탭에서 사용합니다.</p>
+      <p id="web-relay-note" hidden>맞춤 레이어와 3D는 웹 연결 서버가 필요합니다.</p>
+      <p id="web-key-error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button type="submit" class="primary">연결</button>
+        <button type="button" class="quiet" id="web-key-delete" hidden>연결 해제</button>
+        <button type="button" class="quiet" data-close="web-settings">닫기</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>
