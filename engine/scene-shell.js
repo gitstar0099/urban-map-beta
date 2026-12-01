@@ -1,5 +1,5 @@
 (() => {
-  const appOrigin = document.querySelector("meta[name=app-origin]").content;
+  const appOrigin = document.querySelector("meta[name=app-origin]")?.content || location.origin;
   const engineOrigin = location.origin;
   const frame = document.getElementById("scene-frame");
   let connected = false;
@@ -21,7 +21,9 @@
     if (message?.kind === "scene-connect" && !connected) {
       connected = true;
       const values = new URLSearchParams(message.payload);
-      frame.src = "/scene.html#" + values;
+      const scene = new URL("scene.html", location.href);
+      scene.hash = values;
+      frame.src = scene.href;
       return;
     }
     if (!toEngine.has(message?.kind)) return;

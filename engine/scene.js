@@ -303,11 +303,11 @@
     try {
       const canvas = document.createElement("canvas");
       const context = canvas.getContext("webgl2") || canvas.getContext("webgl");
-      if (!context) return fail("이 기기의 Android 시스템 WebView에서 WebGL을 사용할 수 없습니다.");
+      if (!context) return fail("이 브라우저에서 WebGL을 사용할 수 없습니다.");
       const release = context.getExtension("WEBGL_lose_context");
       if (release) release.loseContext();
     } catch {
-      return fail("WebGL 그래픽 준비에 실패했습니다. Android 시스템 WebView를 확인하세요.");
+      return fail("WebGL 그래픽을 준비하지 못했습니다. 브라우저의 3D 그래픽 지원을 확인하세요.");
     }
     report("scene-stage", "engine");
     try {

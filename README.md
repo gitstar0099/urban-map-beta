@@ -6,12 +6,16 @@ Android 앱과 별도로 운영하는 GitHub Pages용 정적 웹판입니다. �
 
 1. 웹판 전용 공개 저장소 urban-map-beta의 main 브랜치 루트에 public 폴더의 내용(숨김 파일 .nojekyll 포함)을 올립니다.
 2. Settings → Pages → Deploy from a branch에서 main과 /(root)를 선택합니다.
-3. 브이월드의 웹용 인증키 신청·관리에서 배포 주소를 등록합니다. 배경지도·검색·WMS에 해당하는 권한을 확인합니다.
+3. 브이월드의 웹용 인증키 신청·관리에서 배포 주소를 등록합니다. 배경지도·검색·WMS·3D 지도(WebGL) 이용 권한을 확인합니다.
 4. 사이트를 내리려면 Settings → Pages → Unpublish site를 선택합니다. 저장소를 비공개로 전환해도 GitHub Free에서는 게시가 중단됩니다.
 
-## 무료 연결 서버
+## 브이월드 3D
 
-검색과 2D 배경지도, WMS 원본은 브이월드에 직접 연결합니다. 브이월드 API의 브라우저 읽기 제한이 적용되는 WFS·범례·목록과 3D에는 이 폴더의 Cloudflare Worker를 연결합니다. Worker에는 API 키를 저장하지 않습니다.
+GitHub Pages에서 브이월드 공식 3D API를 직접 실행합니다. 3D 지형과 건물에는 현재 Pages 주소가 등록된 브이월드 웹용 인증키와 3D 지도(WebGL) 권한이 필요합니다. 3D에서 두 손가락을 좌우로 밀면 화면이 이동하고, 세로로 밀면 화면이 기울고, 두 손가락을 비틀면 회전합니다.
+
+## 선택 사항인 데이터 연결 서버
+
+검색과 2D 배경지도, WMS 원본, 3D 지형과 건물은 브이월드에 직접 연결합니다. WFS·범례·목록 또는 3D 위에 표시하는 WMS 주제도에 브라우저 읽기 제한이 적용될 경우 Cloudflare Worker를 연결할 수 있습니다. Worker에는 API 키를 저장하지 않습니다.
 
 1. Cloudflare Workers 무료 계정에서 이 폴더의 wrangler.json을 사용해 배포합니다. 저장소나 도메인이 다른 경우 PAGE_URL을 실제 Pages 주소로 바꿉니다. 마지막 슬래시를 포함합니다.
 2. 배포가 완료되면 public/web-config.js의 relay 값에 발급받은 https://...workers.dev 주소를 입력하고 Pages를 다시 배포합니다.

@@ -1,9 +1,12 @@
 const mobileMapScene = (() => {
-  const origin = webMap.relay?.origin;
+  const shellUrl = webMap.relay
+    ? new URL("/scene-shell.html", webMap.relay)
+    : new URL("engine/scene-shell.html", location.href);
+  const origin = shellUrl.origin;
   const frame = document.getElementById("map-3d");
   const phases = {
     sdk: ["3D 구성요소를 불러오는 중…", "3D 구성요소 로딩 시간이 초과됐습니다. 인터넷 연결을 확인하세요."],
-    webgl: ["기기의 3D 그래픽을 확인하는 중…", "WebGL 준비 시간이 초과됐습니다. Android 시스템 WebView를 확인하세요."],
+    webgl: ["기기의 3D 그래픽을 확인하는 중…", "WebGL 준비 시간이 초과됐습니다. 브라우저의 3D 그래픽 지원을 확인하세요."],
     engine: ["브이월드 3D 지도를 만드는 중…", "브이월드 3D 지도 생성 시간이 초과됐습니다. 다시 시도하세요."],
     data: ["브이월드 3D 지형을 불러오는 중…", "브이월드 3D 지형 응답이 늦습니다. 연결과 3D 이용 권한을 확인하세요."],
     frame: ["3D 첫 화면을 그리는 중…", "3D 첫 화면 표시 시간이 초과됐습니다. 다시 시도하세요."]
@@ -37,7 +40,7 @@ const mobileMapScene = (() => {
       frame.classList.add("scene-pending");
       frame.hidden = false;
       phase = "sdk";
-      frame.src = origin + "/scene-shell.html";
+      frame.src = shellUrl.href;
       startTimeout = setTimeout(() => callbacks.failure(phases[phase][1]), 30000);
       callbacks.notice(phases[phase][0]);
     }

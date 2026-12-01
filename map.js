@@ -779,12 +779,6 @@ function chooseBase(name) {
     webMap.openSettings();
     return;
   }
-  if (name === "3d" && !webMap.relay) {
-    byId("basemaps").querySelector('input[value="' + baseName + '"]').checked = true;
-    layerPanel.close();
-    showStatus("3D는 브이월드 연결 서버가 필요합니다.");
-    return;
-  }
   baseName = name;
   const radio = byId("basemaps").querySelector('input[value="' + name + '"]');
   if (radio) radio.checked = true;
